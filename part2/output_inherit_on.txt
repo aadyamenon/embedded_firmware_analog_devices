@@ -1,0 +1,27 @@
+Priority inheritance: ON
+
+=== Scenario 1: priority inversion (8 MEDIUM threads) ===
+    0.0 ms  LOW    locked mutex (priority 15)
+   21.0 ms  MAIN   starting 8 MEDIUM threads
+   42.2 ms  HIGH   wants mutex
+    [pi] boost owner: priority 15 -> 46
+  221.5 ms  LOW    done with work, unlocking (priority 46)
+ [pi] hand off to waiter with priority 46
+    [pi] restore previous owner: priority 46 -> 15
+  221.5 ms  HIGH   got mutex after waiting 179.3 ms
+ 2261.9 ms  MEDIUM threads finished
+Results: High thread waited 179.3 ms. Low thread only needed 200 ms of CPU.
+
+=== Scenario 2: unlock hands off to the highest-priority waiter ===
+    0.0 ms  LOW    wants mutex (priority 15)
+    0.0 ms  LOW    got mutex
+   21.1 ms  MEDIUM wants mutex (priority 31)
+    [pi] boost owner: priority 15 -> 31
+   42.1 ms  HIGH   wants mutex (priority 46)
+    [pi] boost owner: priority 31 -> 46
+ [pi] hand off to waiter with priority 46
+    [pi] restore previous owner: priority 46 -> 15
+  200.1 ms  HIGH   got mutex
+ [pi] hand off to waiter with priority 31
+  200.1 ms  MEDIUM got mutex
+RESULT: lock order = LOW -> HIGH -> MEDIUM (expected LOW -> HIGH -> MEDIUM)
