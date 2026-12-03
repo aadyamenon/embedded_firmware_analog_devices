@@ -1,1 +1,1 @@
-# embedded_firmware_analog
+# embedded_firmware_analog_devices
