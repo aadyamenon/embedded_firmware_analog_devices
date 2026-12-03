@@ -1,0 +1,1 @@
+# embedded_firmware_analog
