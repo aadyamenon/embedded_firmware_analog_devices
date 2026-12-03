@@ -1,0 +1,6 @@
+# Compiled test programs (rebuild them from source)
+part1/test_ringbuf
+part2/test_pi
+
+# macOS folder metadata
+.DS_Store
