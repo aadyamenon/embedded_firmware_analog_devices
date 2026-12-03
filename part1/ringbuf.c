@@ -1,62 +1,56 @@
 #include "ringbuf.h"
 
-void ringbuf_init(ringbuf_t *rb, uint8_t *storage, size_t capacity) {
+bool ringbuf_init(ringbuf_t *rb, uint8_t *storage, size_t capacity) {
+    if (rb == NULL || storage == NULL || capacity == 0 || capacity > SIZE_MAX / 2) {
+        return false;
+    }
     rb->buffer = storage;
-    rb->write_ptr = 0;
-    rb->read_ptr = 0;
-    rb->full = false;
-
+    atomic_init(&rb->write_ptr, 0);// pointers now go until capacity * 2 and wrap around using modding
+    atomic_init(&rb->read_ptr, 0);
     rb->size = capacity;
+    return true;
 }
 
 bool ringbuf_push(ringbuf_t *rb, uint8_t byte) {   /* producer only */
-    if (rb->full || rb->size == 0) {
+
+    if (ringbuf_get_used(rb) == rb->size) { // checks for full
         return false;
     }
-    rb->buffer[rb->write_ptr] = byte;
-    rb->write_ptr = (rb->write_ptr + 1) % rb->size;
-    
-    if (rb->write_ptr == rb->read_ptr) {
-        rb->full = true;
-    }
+
+    size_t write = atomic_load_explicit(&rb->write_ptr, memory_order_relaxed); // relaxed since this is the only function that writes to it
+
+    rb->buffer[write % rb->size] = byte;
+    write = (write + 1 == 2 * rb->size) ? 0 : write + 1;
+    atomic_store_explicit(&rb->write_ptr, write, memory_order_release); // release
+
     return true;
 }
 
 bool ringbuf_pop(ringbuf_t *rb, uint8_t *out) {    /* consumer only */
-    if (rb->size == 0) {
+
+    if (ringbuf_get_used(rb) == 0) { // checks for empty
         return false;
-    }
-    if (!rb->full && rb->read_ptr == rb->write_ptr) {
-        return false;
-    }
-    *out = rb->buffer[rb->read_ptr];
-    if (rb->read_ptr == rb->write_ptr) {
-        rb->full = false;
     }
 
-    rb->read_ptr = (rb->read_ptr + 1) % rb->size;
+    size_t read = atomic_load_explicit(&rb->read_ptr, memory_order_relaxed); // relaxed since this is the only function that writes to it
+    *out = rb->buffer[read % rb->size];
+    read = (read + 1 == 2 * rb->size) ? 0 : read + 1;
+    atomic_store_explicit(&rb->read_ptr, read, memory_order_release); // release
 
     return true;
 }
 
 size_t ringbuf_get_used(const ringbuf_t *rb) {
-    if (rb->size == 0) {
-        return 0;
-    }
-    if (rb->write_ptr > rb->read_ptr) {
-        return rb->write_ptr - rb->read_ptr;
-    }
-    if (rb->write_ptr < rb->read_ptr) {
-        return rb->size - (rb->read_ptr - rb->write_ptr);
-    }
-    if (rb->write_ptr == rb->read_ptr) {
-        if (rb->full) {
-            return rb->size;
-        } else {
-            return 0;
-        }
-    }
-    return 0;
+
+    size_t read = atomic_load_explicit(&rb->read_ptr, memory_order_acquire);
+    size_t write = atomic_load_explicit(&rb->write_ptr, memory_order_acquire);
+
+    if (write >= read) { 
+        return write - read;
+    } 
+    
+    return 2 * rb->size - (read - write);
+
 }
 
 size_t ringbuf_get_free(const ringbuf_t *rb) {
