@@ -8,3 +8,11 @@ new data; data in the buffer isn't overwritten
 - instead, the indices count from 0 to 2 * capacity - 1 instead of 0 to capacity - 1, which tells full apart from empty. the array is still only capacity bytes; the buffer index being accessed is found using ptr % capacity
 - push writes the byte first, then updates **write_ptr** with a release store. pop reads **write_ptr** with an acquire load, so if it sees the new index, it's guaranteed to see the byte too. pop follows the same process with **read_ptr**
 - **ringbuf_init** has to run before the interrupt that uses the buffer is enabled, and it rejects capacity 0, NULL pointers, and capacities over SIZE_MAX / 2 (so 2 * capacity can't overflow); simplifies error checking
+
+Build and run tests:
+
+```bash
+gcc -std=c11 -Wall -Wextra -pthread ringbuf.c testbuffer.c -o testbuffer
+
+./testbuffer
+```
